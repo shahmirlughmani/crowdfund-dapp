@@ -10,11 +10,9 @@ the app's developers, can move the money any other way.
 leaderboard) and an extra **cancel** function.
 
 ## Team
-| Name | Roll no | Main part (contract / backend / frontend) |
-|---|---|---|
-| _Name 1_ | _22i-XXXX_ | Contract |
-| _Name 2_ | _22i-XXXX_ | Backend |
-| _Name 3_ | _22i-XXXX_ | Frontend |
+| Name | Roll no | Section | Main part |
+|---|---|---|---|
+| Shahmir Asif | 22i-0556 | B | All parts (contract, backend, frontend), individual submission |
 
 ## Architecture
 
@@ -136,21 +134,35 @@ Alchemy → Webhooks → Custom Webhook → Sepolia → URL `https://<ngrok>/web
 **Changed the contract after deploying?** `npm run deploy:sepolia:reset` → `npm run export` → `npm run db:reset` → new webhook + new signing key.
 
 ## Screenshots
-_Add 3–4 screenshots to `docs/screenshots/` and link them here:_
-1. Campaigns list with progress bars and status filters
-2. Campaign page: donate → *Confirm in your wallet…* → *⏳ Waiting for the next block…* → *✔ Confirmed on-chain* (and the donation row going from ⏳ pending to ✔ final)
-3. Leaderboard (top donors + best-funded campaigns)
-4. My activity with a *Refund my … ETH* button on a failed campaign
+_Taken from the app running against a local Hardhat chain with the seeded demo campaigns._
+
+**Campaigns list**: progress bars, status badges and status filters
+![Campaigns list](docs/screenshots/campaigns.png)
+
+**Campaign page**: donate box, top donors and the indexed donations (pending → final)
+![Campaign page](docs/screenshots/campaign.png)
+
+**Leaderboard**: top donors across all campaigns and the best-funded campaigns
+![Leaderboard](docs/screenshots/leaderboard.png)
+
+**Start a campaign**
+![Start a campaign](docs/screenshots/new-campaign.png)
 
 ## Demo video
 _<link>_ (3–5 min: `npm test` passing → contract on Etherscan → create a campaign, donate, claim / refund in the app)
 
 ## What I learned / what was hard
-- _Write in your own words._ Points worth mentioning: why the backend learns everything **only from events** (so `Refunded` and
-  `FundsClaimed` had to exist even though the contract already knows the balances); why wei is stored as `NUMERIC`/string and never
-  `Number`; why every money-moving function updates state **before** sending ETH; how the reconciler fixes out-of-order webhook deliveries
-  and reorgs; deciding what "status" means when it depends on the clock (deadline) and on an aggregate (money raised), so it is
-  computed at read time instead of stored.
+- **The backend only knows what the contract tells it through events.** At first I had no `Refunded` or `FundsClaimed` event, because the
+  contract already tracks balances. But then the API kept showing money that had already left the contract. Every state change that the
+  UI cares about needs its own event.
+- **Money must never be a JavaScript `Number`.** 0.01 ETH is 10^16 wei, which is already past the range where `Number` is exact. I store wei
+  as `NUMERIC(78,0)` in PostgreSQL and send it as a string in JSON, and only `formatEth` turns it into text for people.
+- **Update state before sending ETH.** In `claim` and `refund` the contract sets `claimed = true` / `contributions = 0` *before* the
+  `call{value: ...}`. The Solidity test with a malicious donor contract that calls `refund` again from its `receive()` proved why this matters.
+- **Webhooks are not reliable on their own.** They can arrive twice, late, or before the event they depend on. Using `txHash:logIndex` as
+  the id with upserts made duplicates harmless, and the reconciler (`eth_getLogs`) fills gaps and removes events after a reorg.
+- **The hardest design question was "status".** Whether a campaign is *active*, *successful* or *failed* depends on the clock and on the sum
+  of donations, so storing it would go stale. It is computed when the API is read, using the same rules as the contract.
 
 ---
 <details>
