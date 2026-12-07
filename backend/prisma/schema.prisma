@@ -1,0 +1,111 @@
+// PostgreSQL schema for the DApp backend.
+//
+// Design: event-sourced.
+//   ChainEvent  = every decoded contract log (idempotent key: txHash:logIndex), from the Alchemy webhook (unconfirmed)
+//                 or the reconciler (confirmed after N blocks).
+//   Read-models = your app tables, PROJECTED from ChainEvents. Each row references the event that created it with
+//                 onDelete: Cascade, so if a chain reorg removes an event, everything derived from it disappears too.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum EventSource {
+  WEBHOOK
+  RECONCILER
+}
+
+model ChainEvent {
+  id             String      @id // `${txHash}:${logIndex}`
+  eventName      String
+  blockNumber    Int
+  blockHash      String
+  blockTimestamp DateTime
+  txHash         String
+  logIndex       Int
+  args           Json
+  source         EventSource
+  confirmed      Boolean     @default(false)
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
+
+  campaign          Campaign? @relation("CampaignCreatedEvent")
+  claimedCampaign   Campaign? @relation("FundsClaimedEvent")
+  cancelledCampaign Campaign? @relation("CampaignCancelledEvent")
+  donation          Donation?
+  refund            Refund?
+
+  @@index([blockNumber])
+  @@index([confirmed, blockNumber])
+}
+
+// Amounts are wei (uint256) stored as NUMERIC(78,0): exact like a string, but PostgreSQL can SUM/ORDER them (top donors).
+model Campaign {
+  id          Int      @id // on-chain campaignId
+  creator     String // lower-case address
+  title       String
+  description String
+  goalWei     Decimal  @db.Decimal(78, 0)
+  deadline    DateTime
+
+  createdEventId   String      @unique
+  createdEvent     ChainEvent  @relation("CampaignCreatedEvent", fields: [createdEventId], references: [id], onDelete: Cascade)
+  claimedEventId   String?     @unique
+  claimedEvent     ChainEvent? @relation("FundsClaimedEvent", fields: [claimedEventId], references: [id], onDelete: SetNull)
+  cancelledEventId String?     @unique
+  cancelledEvent   ChainEvent? @relation("CampaignCancelledEvent", fields: [cancelledEventId], references: [id], onDelete: SetNull)
+
+  donations Donation[]
+  refunds   Refund[]
+
+  @@index([creator])
+  @@index([deadline])
+}
+
+model Donation {
+  id          String     @id // = ChainEvent.id
+  event       ChainEvent @relation(fields: [id], references: [id], onDelete: Cascade)
+  campaignId  Int
+  campaign    Campaign   @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  donor       String // lower-case address
+  amountWei   Decimal    @db.Decimal(78, 0)
+  blockNumber Int
+  txHash      String
+  donatedAt   DateTime
+
+  @@index([campaignId])
+  @@index([donor])
+}
+
+model Refund {
+  id          String     @id // = ChainEvent.id
+  event       ChainEvent @relation(fields: [id], references: [id], onDelete: Cascade)
+  campaignId  Int
+  campaign    Campaign   @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  donor       String
+  amountWei   Decimal    @db.Decimal(78, 0)
+  blockNumber Int
+  txHash      String
+  refundedAt  DateTime
+
+  @@index([campaignId])
+  @@index([donor])
+}
+
+model WebhookDelivery {
+  id         String   @id // Alchemy event id (whevt_...)
+  webhookId  String
+  logCount   Int
+  receivedAt DateTime @default(now())
+}
+
+model SyncState {
+  id                 Int      @id @default(1)
+  lastConfirmedBlock Int
+  updatedAt          DateTime @updatedAt
+}
