@@ -149,7 +149,12 @@ _Taken from the app running against a local Hardhat chain with the seeded demo c
 ![Start a campaign](docs/screenshots/new-campaign.png)
 
 ## Demo video
-_<link>_ (3–5 min: `npm test` passing → contract on Etherscan → create a campaign, donate, claim / refund in the app)
+▶ **[Watch the 3-minute demo (MP4)](https://github.com/shahmirlughmani/crowdfund-dapp/raw/main/docs/demo/CampusFund-demo.mp4)** · file: [`docs/demo/CampusFund-demo.mp4`](docs/demo/CampusFund-demo.mp4)
+
+What it shows, with captions: architecture → `npm test` output (24 + 15 + 4 passing) → campaign list and filters → connect wallet and
+create a campaign → the form rejecting 0 ETH → two donations taking it to 110% → the same data from `GET /api/campaigns/:id` → the creator
+claiming → a second campaign cancelled and the donor refunding from *My activity* → leaderboard.
+_Recorded on a local Hardhat chain: a test wallet with MetaMask's interface signs with Hardhat's test accounts, so every transaction shown is real on that chain._
 
 ## What I learned / what was hard
 - **The backend only knows what the contract tells it through events.** At first I had no `Refunded` or `FundsClaimed` event, because the
