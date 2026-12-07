@@ -1,0 +1,34 @@
+# Local infrastructure. `npm run db:up` starts PostgreSQL only; `docker compose --profile full up --build` also runs the backend.
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: crowdfund
+      POSTGRES_PASSWORD: crowdfund
+      POSTGRES_DB: crowdfund
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U crowdfund -d crowdfund"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    profiles: ["full"]
+    env_file: backend/.env
+    environment:
+      DATABASE_URL: postgresql://crowdfund:crowdfund@db:5432/crowdfund
+    ports:
+      - "4000:4000"
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  pgdata:

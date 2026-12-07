@@ -1,0 +1,29 @@
+{
+  "name": "crowdfund-dapp",
+  "private": true,
+  "description": "CampusFund - mini crowdfunding DApp: Hardhat (contracts) + Express/PostgreSQL (backend) + React (frontend), all TypeScript",
+  "workspaces": [
+    "contracts",
+    "backend",
+    "frontend"
+  ],
+  "scripts": {
+    "test": "npm run test -w contracts && npm run test -w backend && npm run test -w frontend",
+    "typecheck": "npm run typecheck -w contracts && npm run typecheck -w backend && npm run typecheck -w frontend",
+    "build": "npm run build -w backend && npm run build -w frontend",
+    "chain": "npm run chain -w contracts",
+    "deploy:local": "npm run deploy:local -w contracts",
+    "deploy:sepolia": "npm run deploy:sepolia -w contracts",
+    "deploy:sepolia:reset": "npm run deploy:sepolia:reset -w contracts",
+    "export": "npm run export -w contracts",
+    "export:local": "npm run export:local -w contracts",
+    "seed:local": "npm run seed:local -w contracts",
+    "campaign:sepolia": "npm run campaign:sepolia -w contracts",
+    "webhook:query": "npm run webhook:query -w contracts",
+    "db:up": "docker compose up -d db",
+    "db:migrate": "npm run db:migrate -w backend --",
+    "db:reset": "npm run db:reset -w backend",
+    "backend": "npm run dev -w backend",
+    "frontend": "npm run dev -w frontend"
+  }
+}

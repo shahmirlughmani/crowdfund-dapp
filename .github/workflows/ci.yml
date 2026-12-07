@@ -1,0 +1,41 @@
+# CI for YOUR DApp. When you copy dapp/ into your own repository (as its root), this workflow comes with it.
+# GitHub only runs workflows from the repository ROOT's .github/ folder - inside the course repo this copy is ignored.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_USER: crowdfund
+          POSTGRES_PASSWORD: crowdfund
+          POSTGRES_DB: crowdfund
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U crowdfund" --health-interval 5s --health-timeout 3s --health-retries 10
+    env:
+      TEST_DATABASE_URL: postgresql://crowdfund:crowdfund@localhost:5432/crowdfund_test
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: Contracts - compile & test
+        run: npm run test -w contracts
+      - name: Backend - test against PostgreSQL
+        run: npm run test -w backend
+      - name: Frontend - test
+        run: npm run test -w frontend
+      - name: Typecheck all workspaces
+        run: npm run typecheck
+      - name: Frontend - production build
+        run: npm run build -w frontend
